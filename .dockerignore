@@ -1,0 +1,17 @@
+.git
+.github
+.gitignore
+.idea
+.env
+.env.*
+*.env
+.qa-secrets
+qa-secrets
+target
+uploads
+*.md
+*.PNG
+*.png
+*.mdj
+docker-compose*.yml
+.DS_Store

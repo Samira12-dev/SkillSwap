@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+# TODO: pin base image digests before build approval.
+FROM maven:3.9-eclipse-temurin-21 AS build
+
+WORKDIR /build
+
+COPY pom.xml mvnw mvnw.cmd ./
+COPY .mvn .mvn
+
+RUN sh ./mvnw -B -DskipTests dependency:go-offline
+
+COPY src src
+
+RUN sh ./mvnw -B -DskipTests clean package
+
+FROM eclipse-temurin:21-jre AS runtime
+
+RUN groupadd --system app \
+    && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app \
+    && mkdir -p /app/uploads \
+    && chown -R app:app /app/uploads
+
+WORKDIR /app
+
+COPY --from=build --chown=app:app /build/target/*.jar /app/app.jar
+
+USER app
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

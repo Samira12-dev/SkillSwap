@@ -1,0 +1,165 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: skillswap_qa_db
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/qa_mysql_root_password
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_0900_ai_ci
+    secrets:
+      - qa_mysql_root_password
+    volumes:
+      - qa-db-data:/var/lib/mysql
+      - ${QA_BOOTSTRAP_SQL_FILE:?QA_BOOTSTRAP_SQL_FILE must point to the rendered QA bootstrap SQL}:/docker-entrypoint-initdb.d/01-qa-bootstrap.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$(cat /run/secrets/qa_mysql_root_password) mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - qa-data
+
+  mailpit:
+    image: axllent/mailpit:latest
+    environment:
+      MP_SMTP_BIND_ADDR: 0.0.0.0:1025
+      MP_WEB_BIND_ADDR: 0.0.0.0:8025
+    ports:
+      - "127.0.0.1:8026:8025"
+    networks:
+      - qa-app
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.qa
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    secrets:
+      - qa_app_password
+      - qa_jwt_secret
+    environment:
+      DB_URL: 'jdbc:mysql://mysql:3306/skillswap_qa_db?createDatabaseIfNotExist=false&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'
+      DB_USERNAME: qa_app
+      DB_PASSWORD_FILE: /run/secrets/qa_app_password
+      JWT_SECRET_FILE: /run/secrets/qa_jwt_secret
+      JWT_EXPIRATION: '3600000'
+      SHOW_SQL: 'false'
+      SPRINGDOC_ENABLED: 'false'
+      SPRING_FLYWAY_ENABLED: 'false'
+      SPRING_FLYWAY_BASELINE_ON_MIGRATE: 'false'
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      FRONTEND_URL: http://localhost:5174
+      WS_ALLOWED_ORIGINS: http://localhost:5174
+      UPLOAD_DIR: /app/uploads
+      MAIL_HOST: mailpit
+      MAIL_PORT: '1025'
+      MAIL_USERNAME: qa-noreply@skillswap.test
+      MAIL_FROM: qa-noreply@skillswap.test
+      MAIL_PASSWORD: ''
+      MAIL_SMTP_AUTH: 'false'
+      MAIL_STARTTLS: 'false'
+      MAIL_TEST_RECIPIENT: qa-recipient@skillswap.test
+      EMAIL_VERIFICATION_EXPIRATION_MS: '86400000'
+    volumes:
+      - qa-uploads:/app/uploads
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        : "$${DB_PASSWORD_FILE:?DB_PASSWORD_FILE is required}"
+        : "$${JWT_SECRET_FILE:?JWT_SECRET_FILE is required}"
+        DB_PASSWORD="$$(cat "$$DB_PASSWORD_FILE")"
+        JWT_SECRET="$$(cat "$$JWT_SECRET_FILE")"
+        export DB_PASSWORD JWT_SECRET
+        exec java -jar /app/app.jar
+    ports:
+      - "127.0.0.1:8081:8080"
+    networks:
+      - qa-app
+      - qa-data
+
+  frontend:
+    build:
+      context: ../SkillSwap_FrontEnd
+      dockerfile: Dockerfile
+    depends_on:
+      app:
+        condition: service_started
+    environment:
+      VITE_PROXY_TARGET: http://app:8080
+      VITE_API_URL: ''
+      VITE_WS_URL: ws://localhost:8081/ws
+    ports:
+      - "127.0.0.1:5174:5173"
+    networks:
+      - qa-app
+
+  migrate:
+    profiles: ["migrate"]
+    # TODO: verify the pinned image bytes correspond to Flyway 10.20.1 before use; the digest identifies the manifest only.
+    image: redgate/flyway:10.20.1@sha256:d69bb02fd49ad7d66a88265417a679acd8191b9de1c25f2c957901ff9134a710
+    depends_on:
+      mysql:
+        condition: service_healthy
+    secrets:
+      - qa_migrator_password
+    environment:
+      FLYWAY_URL: 'jdbc:mysql://mysql:3306/skillswap_qa_db?disableMariaDbDriver=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'
+      FLYWAY_USER: qa_migrator
+      FLYWAY_PASSWORD_FILE: /run/secrets/qa_migrator_password
+      FLYWAY_DRIVER: com.mysql.cj.jdbc.Driver
+      FLYWAY_JAR_DIRS: /flyway/drivers
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+      FLYWAY_BASELINE_ON_MIGRATE: 'false'
+      FLYWAY_TARGET: ${QA_FLYWAY_TARGET:?QA_FLYWAY_TARGET must be set to 3 or 11}
+      FLYWAY_GROUP: 'true'
+      FLYWAY_MIXED: 'false'
+      FLYWAY_OUT_OF_ORDER: 'false'
+      FLYWAY_CLEAN_DISABLED: 'true'
+    volumes:
+      - ./src/main/resources/db/migration:/flyway/sql:ro
+      - ./docker/flyway/flyway-qa.conf:/flyway/conf/flyway-qa.conf:ro
+      # TODO: verify Connector/J 9.1.0 checksum and provenance before mounting this local JAR.
+      - ${QA_MYSQL_CONNECTOR_JAR_FILE:?QA_MYSQL_CONNECTOR_JAR_FILE must point to the verified Connector/J JAR}:/flyway/drivers/mysql-connector-j-9.1.0.jar:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        : "$${FLYWAY_PASSWORD_FILE:?FLYWAY_PASSWORD_FILE is required}"
+        FLYWAY_PASSWORD="$$(cat "$$FLYWAY_PASSWORD_FILE")"
+        export FLYWAY_PASSWORD
+        exec /flyway/flyway -configFiles=/flyway/conf/flyway-qa.conf migrate
+    networks:
+      - qa-data
+
+secrets:
+  qa_mysql_root_password:
+    file: ${QA_MYSQL_ROOT_PASSWORD_FILE:?QA_MYSQL_ROOT_PASSWORD_FILE must be set}
+  qa_app_password:
+    file: ${QA_APP_PASSWORD_FILE:?QA_APP_PASSWORD_FILE must be set}
+  qa_migrator_password:
+    file: ${QA_MIGRATOR_PASSWORD_FILE:?QA_MIGRATOR_PASSWORD_FILE must be set}
+  qa_jwt_secret:
+    file: ${QA_JWT_SECRET_FILE:?QA_JWT_SECRET_FILE must be set}
+
+volumes:
+  qa-db-data:
+  qa-uploads:
+
+networks:
+  qa-app:
+    driver: bridge
+    internal: true
+  qa-data:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        # TODO: confirm 172.30.240.0/24 does not overlap host routes or Docker address pools before creating resources.
+        - subnet: 172.30.240.0/24

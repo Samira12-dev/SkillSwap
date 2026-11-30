@@ -1,0 +1,27 @@
+-- TODO: render only for a fresh skillswap_qa_db datadir; never run against skillswap_db or an existing volume.
+-- TODO: replace password placeholders with independently generated secrets and keep the rendered file outside Git and build contexts.
+-- TODO: confirm the account Host netmask matches the reserved qa-data subnet before use.
+CREATE USER 'qa_migrator'@'172.30.240.0/255.255.255.0' IDENTIFIED BY '<QA_MIGRATOR_PASSWORD>';
+CREATE USER 'qa_app'@'172.30.240.0/255.255.255.0' IDENTIFIED BY '<QA_APP_PASSWORD>';
+
+GRANT CREATE, ALTER, INDEX, REFERENCES ON skillswap_qa_db.* TO 'qa_migrator'@'172.30.240.0/255.255.255.0';
+
+CREATE TABLE skillswap_qa_db.flyway_schema_history (
+    installed_rank INT NOT NULL,
+    version VARCHAR(50),
+    description VARCHAR(200) NOT NULL,
+    type VARCHAR(20) NOT NULL,
+    script VARCHAR(1000) NOT NULL,
+    checksum INT,
+    installed_by VARCHAR(100) NOT NULL,
+    installed_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    execution_time INT NOT NULL,
+    success BOOL NOT NULL,
+    CONSTRAINT flyway_schema_history_pk PRIMARY KEY (installed_rank)
+) ENGINE=InnoDB;
+
+CREATE INDEX flyway_schema_history_s_idx
+    ON skillswap_qa_db.flyway_schema_history (success);
+
+GRANT SELECT, INSERT, UPDATE ON skillswap_qa_db.flyway_schema_history
+    TO 'qa_migrator'@'172.30.240.0/255.255.255.0';

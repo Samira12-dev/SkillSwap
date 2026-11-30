@@ -1,0 +1,15 @@
+-- TODO: apply only after V4-V11 succeed; obtain final application-owner review of DELETE grants and JPA cascade/orphan-removal paths before use.
+-- TODO: confirm the account Host netmask matches the reserved qa-data subnet before use.
+-- Do not add flyway_schema_history, schema-wide DML, DDL, or operations marked NOT REQUIRED.
+GRANT SELECT, INSERT, UPDATE, DELETE ON skillswap_qa_db.users TO 'qa_app'@'172.30.240.0/255.255.255.0';
+GRANT SELECT, INSERT, UPDATE, DELETE ON skillswap_qa_db.skills TO 'qa_app'@'172.30.240.0/255.255.255.0';
+GRANT SELECT, INSERT, UPDATE, DELETE ON skillswap_qa_db.skill_details TO 'qa_app'@'172.30.240.0/255.255.255.0';
+GRANT SELECT, INSERT, UPDATE, DELETE ON skillswap_qa_db.swap_requests TO 'qa_app'@'172.30.240.0/255.255.255.0';
+GRANT SELECT, INSERT, DELETE ON skillswap_qa_db.conversations TO 'qa_app'@'172.30.240.0/255.255.255.0';
+GRANT SELECT, INSERT, UPDATE, DELETE ON skillswap_qa_db.messages TO 'qa_app'@'172.30.240.0/255.255.255.0';
+GRANT SELECT, INSERT, UPDATE, DELETE ON skillswap_qa_db.sessions TO 'qa_app'@'172.30.240.0/255.255.255.0';
+GRANT SELECT, INSERT, DELETE ON skillswap_qa_db.reviews TO 'qa_app'@'172.30.240.0/255.255.255.0';
+GRANT SELECT, INSERT, UPDATE, DELETE ON skillswap_qa_db.notifications TO 'qa_app'@'172.30.240.0/255.255.255.0';
+GRANT SELECT, INSERT, UPDATE ON skillswap_qa_db.reports TO 'qa_app'@'172.30.240.0/255.255.255.0';
+GRANT SELECT, INSERT, UPDATE ON skillswap_qa_db.user_bans TO 'qa_app'@'172.30.240.0/255.255.255.0';
+GRANT SELECT, INSERT ON skillswap_qa_db.admin_actions TO 'qa_app'@'172.30.240.0/255.255.255.0';
