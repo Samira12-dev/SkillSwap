@@ -1,0 +1,4 @@
+# QA-only local secrets directory: keep rendered secrets out of Git.
+# The directory is also excluded from the Docker build context by ../.dockerignore.
+*
+!.gitignore

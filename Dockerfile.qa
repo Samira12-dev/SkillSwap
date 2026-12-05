@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# TODO: pin base image digests before build approval.
-FROM maven:3.9-eclipse-temurin-21 AS build
+# Base images pinned 2026-12-01 to Docker Hub linux/amd64 manifests.
+FROM maven:3.9.16-eclipse-temurin-21@sha256:80034909d9a9f0b89d3d2c583f07f3b7650309bc4e6b886ad5b860b9e1bfa439 AS build
 
 WORKDIR /build
 
@@ -13,7 +13,7 @@ COPY src src
 
 RUN sh ./mvnw -B -DskipTests clean package
 
-FROM eclipse-temurin:21-jre AS runtime
+FROM eclipse-temurin:21.0.13.1_2-jre-noble@sha256:8db872730425856454738752cb4e44f6e7bbc8d61f888dbf2c3dbdaede71a505 AS runtime
 
 RUN groupadd --system app \
     && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app \

@@ -1,11 +1,14 @@
 services:
   mysql:
-    image: mysql:8.0
+    # Pinned 2026-12-01 to the Docker Hub linux/amd64 manifest for mysql:8.0.46.
+    image: mysql:8.0.46@sha256:62fb722c78b24245ddff1796a0fcee4a49cc5b87e0aaaf20c92d1da9e0a2497b
+    # Explicit QA server defaults; the bootstrap also ALTERs skillswap_qa_db to these values.
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
     environment:
       MYSQL_DATABASE: skillswap_qa_db
       MYSQL_ROOT_PASSWORD_FILE: /run/secrets/qa_mysql_root_password
-      MYSQL_CHARSET: utf8mb4
-      MYSQL_COLLATION: utf8mb4_0900_ai_ci
     secrets:
       - qa_mysql_root_password
     volumes:
@@ -20,7 +23,8 @@ services:
       - qa-data
 
   mailpit:
-    image: axllent/mailpit:latest
+    # Pinned 2026-12-01 to the Docker Hub linux/amd64 manifest for axllent/mailpit:v1.34.1.
+    image: axllent/mailpit:v1.34.1@sha256:4aaafd88383e0f85a3d7658d41288f790c63bcf69e6aeb3436b5063ba97e8611
     environment:
       MP_SMTP_BIND_ADDR: 0.0.0.0:1025
       MP_WEB_BIND_ADDR: 0.0.0.0:8025
@@ -86,7 +90,7 @@ services:
   frontend:
     build:
       context: ../SkillSwap_FrontEnd
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.qa
     depends_on:
       app:
         condition: service_started
@@ -101,7 +105,8 @@ services:
 
   migrate:
     profiles: ["migrate"]
-    # TODO: verify the pinned image bytes correspond to Flyway 10.20.1 before use; the digest identifies the manifest only.
+    # Verified 2026-12-01: Docker Hub redgate/flyway:10.20.1 linux/amd64 manifest digest matches below.
+    # Residual: image bytes were not pulled or inspected per the no-pull restriction.
     image: redgate/flyway:10.20.1@sha256:d69bb02fd49ad7d66a88265417a679acd8191b9de1c25f2c957901ff9134a710
     depends_on:
       mysql:
@@ -124,7 +129,9 @@ services:
     volumes:
       - ./src/main/resources/db/migration:/flyway/sql:ro
       - ./docker/flyway/flyway-qa.conf:/flyway/conf/flyway-qa.conf:ro
-      # TODO: verify Connector/J 9.1.0 checksum and provenance before mounting this local JAR.
+      # Verified coordinates: com.mysql:mysql-connector-j:9.1.0 (Maven Central).
+      # Published checksums: SHA-1 005fb1d513278e1a9767dfa80ea9d8d7ee909f1a; MD5 db2bdcfd7c2184780b5cda29d8af6997.
+      # TODO: stage the verified JAR under .qa-secrets/ before enabling the migrate profile; it was not downloaded in Phase 1.1.
       - ${QA_MYSQL_CONNECTOR_JAR_FILE:?QA_MYSQL_CONNECTOR_JAR_FILE must point to the verified Connector/J JAR}:/flyway/drivers/mysql-connector-j-9.1.0.jar:ro
     entrypoint:
       - /bin/sh
@@ -161,5 +168,8 @@ networks:
     internal: true
     ipam:
       config:
-        # TODO: confirm 172.30.240.0/24 does not overlap host routes or Docker address pools before creating resources.
+        # Host-route check 2026-12-01: no overlap (host routes use 172.31.176.0/20 and LAN ranges).
+        # WARNING: 172.30.240.0/24 falls inside Docker's built-in default pool 172.28.0.0/14.
+        # TODO: Docker daemon was not running in Phase 1.1, so existing network subnets were not enumerated.
+        # Re-verify collisions, or reselect an out-of-pool subnet and matching account host, before creating resources.
         - subnet: 172.30.240.0/24

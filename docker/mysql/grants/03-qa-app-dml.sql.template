@@ -1,6 +1,17 @@
 -- TODO: apply only after V4-V11 succeed; obtain final application-owner review of DELETE grants and JPA cascade/orphan-removal paths before use.
 -- TODO: confirm the account Host netmask matches the reserved qa-data subnet before use.
 -- Do not add flyway_schema_history, schema-wide DML, DDL, or operations marked NOT REQUIRED.
+-- DELETE evidence re-verified 2026-12-01 (no privilege broadening):
+--   users: UserService.deleteUser -> userRepo.delete(user)
+--   skills: SkillService.deleteSkill -> repo.deleteById(id)
+--   skill_details: SkillService.removeSkillFromUser -> detailsRepo.delete; UserService.deleteUser -> detailsRepo.deleteAll
+--   swap_requests: UserService.deleteUser -> swapRequestRepo.deleteAll (sender and receiver)
+--   conversations: SwapRequest.conversation CascadeType.ALL + orphanRemoval (delete only, no update path)
+--   messages: MessageService.deleteMessage -> messageRepo.delete; Conversation.messages cascade + orphanRemoval
+--   sessions: Conversation.sessions cascade + orphanRemoval
+--   reviews: UserService.deleteUser -> reviewRepo.deleteAll (reviewer and reviewee)
+--   notifications: UserService.deleteUser -> notificationRepo.deleteAll
+-- No DELETE grants for reports, user_bans, admin_actions, or flyway_schema_history (no delete path found).
 GRANT SELECT, INSERT, UPDATE, DELETE ON skillswap_qa_db.users TO 'qa_app'@'172.30.240.0/255.255.255.0';
 GRANT SELECT, INSERT, UPDATE, DELETE ON skillswap_qa_db.skills TO 'qa_app'@'172.30.240.0/255.255.255.0';
 GRANT SELECT, INSERT, UPDATE, DELETE ON skillswap_qa_db.skill_details TO 'qa_app'@'172.30.240.0/255.255.255.0';

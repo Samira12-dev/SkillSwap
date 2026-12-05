@@ -4,8 +4,13 @@
 CREATE USER 'qa_migrator'@'172.30.240.0/255.255.255.0' IDENTIFIED BY '<QA_MIGRATOR_PASSWORD>';
 CREATE USER 'qa_app'@'172.30.240.0/255.255.255.0' IDENTIFIED BY '<QA_APP_PASSWORD>';
 
+-- Explicit QA schema defaults. The Flyway history table below intentionally omits a
+-- charset/collation clause (Flyway 10.20.1 emits none) and inherits these defaults.
+ALTER DATABASE skillswap_qa_db CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
 GRANT CREATE, ALTER, INDEX, REFERENCES ON skillswap_qa_db.* TO 'qa_migrator'@'172.30.240.0/255.255.255.0';
 
+-- Flyway 10.20.1 history DDL inherits the database defaults set above (utf8mb4 / utf8mb4_0900_ai_ci).
 CREATE TABLE skillswap_qa_db.flyway_schema_history (
     installed_rank INT NOT NULL,
     version VARCHAR(50),
